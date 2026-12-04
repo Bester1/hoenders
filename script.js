@@ -4840,6 +4840,23 @@ function parseInvoicePage(pageText, pageNumber) {
             console.log(`✅ Found Reference on the header row: "${customerReference}"`);
         }
 
+        // The 5 Dec 2026 run came as a real text PDF (no OCR), and pdf.js
+        // reads her header as a column: "HV-FFB4D810D7", "Reference", then
+        // the name, each on its own line. The pattern above needs the name on
+        // the number's line, and the generic one below lets \s+ run over the
+        // line break ("<name>\n View") and only takes Capitalised words, so
+        // a name typed in lowercase came out UNIDENTIFIED. Take the whole line
+        // after "Reference", whatever its case.
+        if (!customerReference && isHvLayout) {
+            const stacked = pageText.match(
+                /HV-[0-9A-Z]{6,}[^\S\n]*\n[^\S\n]*Reference[^\S\n]*\n[^\S\n]*([^\n]+)/);
+            const stackedName = stacked ? stacked[1].trim() : '';
+            if (stackedName && isPlausibleReference(stackedName)) {
+                customerReference = stackedName;
+                console.log(`✅ Found Reference under the header: "${customerReference}"`);
+            }
+        }
+
         // First, try to find "Reference" followed by the customer name
         const referenceMatch = customerReference ? null : pageText.match(/Reference\s+((?:[A-Z][a-z]+(?:\s+[A-Z][a-z]*)*(?:\s*-\s*[A-Z][a-z]*)?)|(?:[A-Z]+(?:\s+[A-Z]+)*))/);
 
@@ -4965,7 +4982,13 @@ function parseInvoicePage(pageText, pageNumber) {
             // Table separator / totals. The TOTAL ZAR line was previously just
             // discarded, which threw away the single number that can prove no
             // line was lost: the butchery's own total. Capture it, then stop.
-            if (line.includes('---') || line.toLowerCase().includes('subtotal') ||
+            // In the text PDF of 5 Dec 2026, "View online" and her bank
+            // details (the "Acc:" number line) come BETWEEN the last item and
+            // Subtotal, and were read as a R48 item on every page. The table
+            // ends at whichever comes first.
+            const endsHvTable = isHvLayout &&
+                (/^view online\b/.test(lower) || lower.includes('nedbank'));
+            if (line.includes('---') || line.toLowerCase().includes('subtotal') || endsHvTable ||
                 line.toLowerCase().includes('total vat') || line.toLowerCase().includes('total zar')) {
                 if (line.toLowerCase().includes('total zar')) {
                     const totalMatch = line.match(/([\d\s,]+\.\d{2})\s*$/);
@@ -4980,8 +5003,19 @@ function parseInvoicePage(pageText, pageNumber) {
             // If we're in table data, try to parse the line
             // If we're in table data, try to parse the line
             if (inTableData) {
+                // An amount of R1,000 or more is printed "1 390,34". Split on
+                // whitespace that is two numbers, so the row read as price 1,
+                // total 390.34, and the line lost R1,000 (3 invoices, 5 Dec 2026).
+                // Only the LAST token can be the amount, and it is joined only
+                // when a price with comma decimals ("88,50") sits right before
+                // the 1-3 digit group, so an OCR price that lost its ",00"
+                // ("13.2 64 844,80") is never glued onto the amount. The
+                // row's own weight x price = total check still has to pass.
+                const rowText = isHvLayout
+                    ? line.replace(/(\d,\d{2}\s+)(\d{1,3}) (\d{3},\d{2})\s*$/, '$1$2$3')
+                    : line;
                 // Pre-process: split parts by whitespace and handle dot-merged numbers
-                const rawParts = line.split(/\s+/);
+                const rawParts = rowText.split(/\s+/);
                 const parts = [];
                 rawParts.forEach(p => {
                     const dots = (p.match(/\./g) || []).length;

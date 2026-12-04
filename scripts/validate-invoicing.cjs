@@ -367,6 +367,54 @@ try {
     }
     if (problems.length) fail(`Nov 2026 invoice layout: ${problems.join('; ')}`);
     else ok('Nov 2026 invoice layout (HV- numbers, pak in the name) parses and reconciles');
+
+    // The 5 Dec 2026 run came as a TEXT pdf, read by pdf.js instead of OCR.
+    // Same template, different text: the header is a column (number,
+    // "Reference", name on separate lines), the name can be lowercase, an
+    // amount over R1,000 has a space in it, and her bank details sit between
+    // the last item and Subtotal. Before the fix every page came out R48 over
+    // (the Acc: line read as an item), lines over R1,000 lost R1,000, and
+    // lowercase names were UNIDENTIFIED. This is the page as pdf.js joins it.
+    const textPage = [
+        'Tax Invoice ', ' Amount due ', ' R 1 710,71 ', ' Due date ', ' 12 Dec 2026 ',
+        ' Issue date ', ' 05 Dec 2026 ', ' Invoice number ', ' HV-FFB4D810D7 ',
+        ' Reference ', ' toets klant ', ' View online ',
+        ' Description   Quantity   Price   Amount ',
+        ' Heel hoender (2 pak)   5.43   59,00   320,37 ',
+        ' Filette (sonder vel) (4 in pak) (15 pak)   15.71   88,50   1 390,34 ',
+        ' View online ', ' NEDBANK - WJ NIEUWOUDT ', 'Savings account ',
+        'Acc: 12 34 56 78 90 ', 'Code: 123 456 ',
+        ' Subtotal   1 710,71 ', ' Total VAT   0,00 ', ' Total   1 710,71 ',
+        ' Amount due   R 1 710,71 ',
+    ].join('\n');
+    const t = sb.parseInvoicePage(textPage, 1);
+    const tWant = [['Heel hoender', 2, 5.43, 320.37],
+        ['Filette (sonder vel) (4 in pak)', 15, 15.71, 1390.34]];
+    const tProblems = [];
+    if (!t) tProblems.push('page parsed to nothing');
+    else {
+        if (t.reference !== 'toets klant') tProblems.push(`reference ${JSON.stringify(t.reference)}`);
+        if (t.totalMismatch) tProblems.push(`does not reconcile: ${JSON.stringify(t.totalMismatch)}`);
+        if (t.items.length !== tWant.length) {
+            tProblems.push(`${t.items.length} lines (${t.items.map(i => i.description).join(' | ')}), expected ${tWant.length}`);
+        }
+        tWant.forEach(([desc, qty, kg, amount], i) => {
+            const it = t.items[i];
+            if (!it || it.description !== desc || it.quantity !== qty || it.weight !== kg || it.total !== amount) {
+                tProblems.push(`line ${i + 1}: ${JSON.stringify(it)}, expected ${desc} x${qty} ${kg}kg R${amount}`);
+            }
+        });
+    }
+    // The thousands join must not glue an OCR price that lost its decimals
+    // onto the amount: "13.2 64 844,80" is 13.2kg x R64 = R844.80.
+    const ocrPage = page.replace('13.2 64,00 844,80', '13.2 64 844,80');
+    const o = sb.parseInvoicePage(ocrPage, 1);
+    const bors = o && o.items.find(i => i.description.startsWith('Borsstukke'));
+    if (!bors || bors.total !== 844.8 || bors.price !== 64) {
+        tProblems.push(`OCR price without decimals was joined into the amount: ${JSON.stringify(bors)}`);
+    }
+    if (tProblems.length) fail(`Dec 2026 text-PDF layout: ${tProblems.join('; ')}`);
+    else ok('Dec 2026 text-PDF layout (stacked header, R1 000+ lines, bank lines) parses and reconciles');
 } catch (e) {
     fail(`could not check the Nov 2026 invoice layout: ${e.message}`);
 }
