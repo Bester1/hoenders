@@ -4,7 +4,10 @@
  * plain global and can never clash with another file's declarations.
  */
 
-// 2026 Delivery and Cut-off Schedule
+// 2026 and 2027 Delivery and Cut-off Schedule
+// The variable still says 2026 because every screen reads it by that name.
+// Month names repeat across the two years: match on the date, not the month.
+//
 // Nieuwoudt's own 2026 delivery schedule, taken from the spreadsheet Ansie
 // sends out ("ADRIAAN  AFLEWERINGS 2026.xlsx", 12 Sept 2026). Read off that
 // file, not from anyone's recollection.
@@ -16,8 +19,9 @@
 // 26th when the real date was 3 October. It also carried an April round that
 // does not exist: the schedule jumps 28 March to 2 May.
 //
-// Every delivery is a Saturday. Cutoffs are Tuesdays except June (a Thursday).
-// The December round comes from Bes himself, not from the spreadsheet.
+// Every delivery is a Saturday. The 2026 cutoffs are Tuesdays except June (a
+// Thursday); the 2027 ones fall on Wednesdays, Thursdays and Fridays.
+// The December 2026 round comes from Bes himself, not from the spreadsheet.
 //
 // `tentative` marks a date that has not been fixed yet. Do not resolve one
 // by guessing; ask.
@@ -38,7 +42,20 @@ var DELIVERY_SCHEDULE_2026 = [
     // "21 of 28 November" round that never ran for him. With it, orders
     // placed after 14 Nov fell outside the schedule entirely and could not be
     // matched to the invoice.
-    { month: 'December',  delivery: '2026-12-05', cutoff: '2026-11-17' }
+    { month: 'December',  delivery: '2026-12-05', cutoff: '2026-11-17' },
+    // 2027, from the list Bes sent on 31 Dec 2026 (delivery / last order day).
+    // There is no January round: the year starts on 6 February.
+    { month: 'February',  delivery: '2027-02-06', cutoff: '2027-01-20' },
+    { month: 'March',     delivery: '2027-03-06', cutoff: '2027-02-17' },
+    { month: 'April',     delivery: '2027-04-03', cutoff: '2027-03-17' },
+    { month: 'May',       delivery: '2027-05-01', cutoff: '2027-04-16' },
+    { month: 'June',      delivery: '2027-06-05', cutoff: '2027-05-19' },
+    { month: 'July',      delivery: '2027-07-03', cutoff: '2027-06-18' },
+    { month: 'August',    delivery: '2027-08-07', cutoff: '2027-07-22' },
+    { month: 'September', delivery: '2027-09-04', cutoff: '2027-08-19' },
+    { month: 'October',   delivery: '2027-10-02', cutoff: '2027-09-17' },
+    { month: 'November',  delivery: '2027-11-06', cutoff: '2027-10-21' },
+    { month: 'December',  delivery: '2027-12-04', cutoff: '2027-11-17' }
 ];
 
 // How long after a round's cutoff Bes still takes orders for it. He gives

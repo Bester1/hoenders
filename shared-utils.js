@@ -445,7 +445,7 @@ function getOrderingStatus() {
     if (!currentPeriod) {
         return {
             isOpen: false,
-            message: "Ordering is closed for 2026. Please check back later.",
+            message: "Ordering is closed for the year. Please check back later.",
             status: 'closed-year-end'
         };
     }
