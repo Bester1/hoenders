@@ -696,10 +696,19 @@ try {
     // The round the app currently points at, spelled out so a shift like the
     // one corrected here shows up as a changed number rather than staying
     // invisible inside a date comparison.
-    const oct = sched.find(r => r.month === 'October');
+    const oct = sched.find(r => r.month === 'October' && r.delivery.startsWith('2026'));
     check(oct && oct.delivery === '2026-10-03' && oct.cutoff === '2026-09-15',
         `the October 2026 round no longer reads delivery 2026-10-03 / cutoff ` +
         `2026-09-15 — re-check against Ansie's spreadsheet before changing it`);
+
+    // The 2027 rounds exactly as Bes sent them on 31 Dec 2026, as
+    // delivery/cutoff. No January round.
+    const want2027 = '02-06/01-20 03-06/02-17 04-03/03-17 05-01/04-16 ' +
+        '06-05/05-19 07-03/06-18 08-07/07-22 09-04/08-19 10-02/09-17 ' +
+        '11-06/10-21 12-04/11-17';
+    const got2027 = sched.filter(r => r.delivery.startsWith('2027'))
+        .map(r => `${r.delivery.slice(5)}/${r.cutoff.slice(5)}`).join(' ');
+    check(got2027 === want2027, `the 2027 rounds no longer match Bes's list: ${got2027}`);
 
     // Which delivery an order belongs to. Orders carry only a date, and the
     // Orders page and the stock check both group by this answer — when it was
@@ -711,6 +720,12 @@ try {
      ['2026-09-27', '2026-11-07'],   // too late for 3 Oct
      ['2026-10-01', '2026-11-07'],   // Justin and Elze, 2026-10-01
      ['2026-08-20', '2026-09-05'],
+     ['2026-11-28', '2026-12-05'],   // last day of grace for the last 2026 round
+     ['2026-11-29', '2027-02-06'],   // first 2027 round, across the new year
+     ['2027-01-30', '2027-02-06'],
+     ['2027-01-31', '2027-03-06'],
+     ['2027-11-27', '2027-12-04'],
+     ['2027-11-28', null],           // after the last round
      ['2025-12-20', null]].forEach(([d, want]) =>
         check(roundOf(d) === want, `an order on ${d} maps to ${roundOf(d)}, expected ${want}`));
 
@@ -951,12 +966,14 @@ async function noticeChecks() {
     check(sb.scheduledRound('2026-11-21') === null, '21 Nov (between rounds) was guessed instead of null');
     check(sb.scheduledRound('2026-12-05')?.delivery === '2026-12-05', '5 Dec does not match the December round');
     check(sb.scheduledRound('2026-12-07')?.delivery === '2026-12-05', 'a van two days late does not match the December round');
-    check(sb.scheduledRound('2027-03-01') === null, '2027 date matches a 2026 round');
+    check(sb.scheduledRound('2027-03-01')?.delivery === '2027-03-06', '1 Mar 2027 does not match the 6 March 2027 round');
+    check(sb.scheduledRound('2027-01-09') === null, 'January 2027 has no round, but one was guessed');
+    check(sb.scheduledRound('2028-03-01') === null, 'a date after the last known round was matched to one');
 
     check(sb.orderedThisRound(sonja, '2026-11-07') === true, 'an order for this round counts as not ordered');
     check(sb.orderedThisRound(sonja, '2026-11-09') === true, 'a van two days late lists everyone who ordered as not ordered');
     check(sb.orderedThisRound(sonja, '2026-12-05') === false, 'an order for the previous round counts as ordered for this one');
-    check(sb.orderedThisRound(sonja, '2027-03-01') === null, 'a date matching no round still sorts customers');
+    check(sb.orderedThisRound(sonja, '2028-03-01') === null, 'a date matching no round still sorts customers');
 
     // Date extraction from notice body
     check(sb.extractNoticeDeliveryDate('Aflewering is 7 November 2026.') === '2026-11-07', 'did not extract delivery date from notice');

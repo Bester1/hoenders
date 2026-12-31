@@ -883,7 +883,7 @@ function prefillRoundDates() {
     if (delivery && !delivery.value) delivery.value = suggestion.delivery;
     if (note) {
         note.innerHTML =
-            `Uit Ansie se eie 2026-skedule (${suggestion.month}).` +
+            `Uit Ansie se eie ${suggestion.delivery.slice(0, 4)}-skedule (${suggestion.month}).` +
             (suggestion.tentative
                 ? ` <strong>Sy het hierdie datum nog nie vasgemaak nie</strong> — ` +
                   `haar blad sê "21 of 28 November". Bevestig by haar voor jy stuur.`
